@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comando Acadêmico V6 - Dashboard</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --mil-dark: #1b261e;
+            --mil-olive: #4b5332;
+            --mil-gold: #c29b40;
+            --action-green: #2e7d32;
+            --action-blue: #1565c0;
+            --action-red: #c62828;
+            --bg: #f4f4f0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background-color: var(--bg); padding-bottom: 30px; }
+
+        header {
+            background: var(--mil-dark);
+            color: var(--mil-gold);
+            padding: 15px;
+            text-align: center;
+            border-bottom: 4px solid var(--mil-gold);
+        }
+
+        /* --- Menu de Navegação Superior --- */
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            background: #fff;
+            padding: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .nav-btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            background: #f0f0f0;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #666;
+            transition: 0.3s;
+        }
+
+        .nav-btn.active {
+            background: var(--mil-dark);
+            color: var(--mil-gold);
+            box-shadow: 0 4px 0 var(--mil-gold);
+        }
+
+        .container { max-width: 1100px; margin: 20px auto; padding: 0 15px; }
+        .page { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .page.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Cards e Tabelas --- */
+        .card { background: white; border-radius: 12px; padding: 20px; border: 1px solid #ddd; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .card-title { font-weight: 800; text-transform: uppercase; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; color: var(--mil-olive); }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f8f9fa; padding: 12px; font-size: 0.7rem; color: #666; border-bottom: 2px solid #eee; }
+        td { padding: 10px; border-bottom: 1px solid #f0f0f0; }
+
+        input { width: 100%; padding: 8px; border: 1px solid #eee; border-radius: 6px; background: #fafafa; }
+
+        /* --- Estilo das Notas --- */
+        .grade-input { text-align: center; font-weight: bold; color: var(--action-blue); }
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .stats-grid { grid-template-columns: 1fr; } }
+
+        .avg-box {
+            background: var(--mil-dark);
+            color: var(--mil-gold);
+            text-align: center;
+            padding: 20px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 12px; border: none; border-radius: 8px; cursor: pointer;
+            font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 8px; color: white;
+        }
+        .btn-save { background: var(--action-green); width: 100%; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h2>QUARTEL DE ESTUDOS V6</h2>
+        <p style="font-size: 0.6rem; opacity: 0.8;">GESTÃO TÁTICA E MONITORAMENTO DE ALTO NÍVEL</p>
+    </header>
+
+    <nav class="nav-tabs">
+        <button class="nav-btn active" onclick="switchTab('horarios', this)"><i data-lucide="calendar"></i> GRADE</button>
+        <button class="nav-btn" onclick="switchTab('alarmes', this)"><i data-lucide="bell"></i> ALERTAS</button>
+        <button class="nav-btn" onclick="switchTab('notas', this)"><i data-lucide="target"></i> NOTAS</button>
+    </nav>
+
+    <div class="container">
+        
+        <div id="page-horarios" class="page active">
+            <div class="card">
+                <div class="card-title"><i data-lucide="list"></i> Escala Diária de Disciplinas</div>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th width="50">Nº</th>
+                                <th>Disciplina</th>
+                                <th>Início</th>
+                                <th>Fim</th>
+                                <th>Data</th>
+                            </tr>
+                        </thead>
+                        <tbody id="grade-corpo"></tbody>
+                    </table>
+                </div>
+                <button class="btn btn-save" onclick="salvarTudo()"><i data-lucide="save"></i> Salvar Alterações</button>
+            </div>
+        </div>
+
+        <div id="page-alarmes" class="page">
+            <div class="stats-grid">
+                <div class="card">
+                    <div class="card-title"><i data-lucide="clock"></i> Agendar Missão</div>
+                    <input type="text" id="alt-desc" placeholder="Ex: Simulado Geral" style="margin-bottom: 10px;">
+                    <div style="display: flex; gap: 10px;">
+                        <input type="time" id="alt-time">
+                        <input type="date" id="alt-date">
+                    </div>
+                    <button class="btn" style="background:var(--action-red); width: 100%; margin-top:15px;" onclick="addAlerta()">
+                        <i data-lucide="bell-plus"></i> Ativar Alarme
+                    </button>
+                </div>
+                <div class="card">
+                    <div class="card-title"><i data-lucide="activity"></i> Próximos Alertas</div>
+                    <div id="lista-alertas"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-notas" class="page">
+            <div class="stats-grid">
+                <div class="card">
+                    <div class="card-title"><i data-lucide="award"></i> Registro de Artilharia (Notas)</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Disciplina</th>
+                                <th width="100">Nota</th>
+                            </tr>
+                        </thead>
+                        <tbody id="notas-corpo"></tbody>
+                    </table>
+                </div>
+
+                <div class="column">
+                    <div class="avg-box">
+                        <span style="font-size: 0.8rem; text-transform: uppercase;">Média Geral de Combate</span>
+                        <h1 id="media-geral">0.0</h1>
+                        <span id="status-aluno" style="font-size: 0.6rem; margin-top: 10px;">AGUARDANDO DADOS</span>
+                    </div>
+                    <div class="card" style="margin-top: 20px;">
+                        <div class="card-title"><i data-lucide="bar-chart-3"></i> Gráfico de Rendimento</div>
+                        <canvas id="performanceChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+            <button class="btn btn-save" onclick="salvarTudo()"><i data-lucide="save"></i> Atualizar Relatório de Notas</button>
+        </div>
+
+    </div>
+
+    <script>
+        lucide.createIcons();
+        let performanceChart;
+
+        // Gerar Linhas
+        const corpoH = document.getElementById('grade-corpo');
+        const corpoN = document.getElementById('notas-corpo');
+
+        for(let i=1; i<=10; i++) {
+            corpoH.innerHTML += `<tr><td>${i}</td><td><input type="text" id="sub-${i}"></td><td><input type="time" id="start-${i}"></td><td><input type="time" id="end-${i}"></td><td><input type="date" id="date-${i}"></td></tr>`;
+            corpoN.innerHTML += `<tr><td><input type="text" id="nsub-${i}" placeholder="Matéria ${i}" oninput="updateChart()"></td><td><input type="number" id="nota-${i}" class="grade-input" placeholder="0.0" step="0.1" oninput="updateChart()"></td></tr>`;
+        }
+
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('page-' + tabId).classList.add('active');
+            btn.classList.add('active');
+            if(tabId === 'notas') updateChart();
+        }
+
+        function updateChart() {
+            const labels = [];
+            const data = [];
+            let soma = 0;
+            let count = 0;
+
+            for(let i=1; i<=10; i++) {
+                const sub = document.getElementById(`nsub-${i}`).value || `Mat ${i}`;
+                const nota = parseFloat(document.getElementById(`nota-${i}`).value) || 0;
+                labels.push(sub);
+                data.push(nota);
+                if(nota > 0) { soma += nota; count++; }
+            }
+
+            const media = count > 0 ? (soma / count).toFixed(1) : "0.0";
+            document.getElementById('media-geral').innerText = media;
+            
+            const status = document.getElementById('status-aluno');
+            if(media >= 7) { status.innerText = "PRONTO PARA O COMBATE (APROVADO)"; status.style.color = "#4caf50"; }
+            else { status.innerText = "REFORÇAR TREINAMENTO (RECUPERAÇÃO)"; status.style.color = "#ff5252"; }
+
+            if(performanceChart) performanceChart.destroy();
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+            performanceChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Nota por Disciplina',
+                        data: data,
+                        backgroundColor: '#c29b40',
+                        borderColor: '#1b261e',
+                        borderWidth: 1
+                    }]
+                },
+                options: { scales: { y: { beginAtZero: true, max: 10 } } }
+            });
+        }
+
+        function salvarTudo() {
+            const dados = { horarios: {}, notas: {} };
+            for(let i=1; i<=10; i++) {
+                dados.horarios[i] = { sub: document.getElementById(`sub-${i}`).value, start: document.getElementById(`start-${i}`).value, end: document.getElementById(`end-${i}`).value, date: document.getElementById(`date-${i}`).value };
+                dados.notas[i] = { sub: document.getElementById(`nsub-${i}`).value, nota: document.getElementById(`nota-${i}`).value };
+            }
+            localStorage.setItem('comandoV6_DB', JSON.stringify(dados));
+            alert("DADOS ARQUIVADOS NO SISTEMA CENTRAL!");
+            updateChart();
+        }
+
+        function carregar() {
+            const db = JSON.parse(localStorage.getItem('comandoV6_DB')) || {horarios:{}, notas:{}};
+            for(let i=1; i<=10; i++) {
+                if(db.horarios[i]) {
+                    document.getElementById(`sub-${i}`).value = db.horarios[i].sub;
+                    document.getElementById(`start-${i}`).value = db.horarios[i].start;
+                    document.getElementById(`end-${i}`).value = db.horarios[i].end;
+                    document.getElementById(`date-${i}`).value = db.horarios[i].date;
+                }
+                if(db.notas[i]) {
+                    document.getElementById(`nsub-${i}`).value = db.notas[i].sub;
+                    document.getElementById(`nota-${i}`).value = db.notas[i].nota;
+                }
+            }
+            updateChart();
+        }
+
+        window.onload = carregar;
+    </script>
+</body>
+</html>
